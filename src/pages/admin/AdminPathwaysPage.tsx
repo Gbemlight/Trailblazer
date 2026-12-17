@@ -24,11 +24,15 @@ export const AdminPathwaysPage: React.FC = () => {
   const {
     state,
     savePathway,
+    togglePathwayAudience,
+    togglePathwayMember,
     reorderPathwayItem,
     togglePathwayItemRequired,
     removePathwayItem,
     addPathwayItem,
   } = useStore();
+
+  const members = state.users.filter((u) => u.role === 'member');
 
   const [newPathwayModal, setNewPathwayModal] = useState(false);
   const [title, setTitle] = useState('');
@@ -108,12 +112,47 @@ export const AdminPathwaysPage: React.FC = () => {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="gold">Pathway {pathway.order}</Badge>
-                    <Badge tone={pathway.assignToAll ? 'sage' : 'navy'}>
-                      {pathway.assignToAll ? 'Assigned to all active members' : 'Selected members'}
-                    </Badge>
+                    <button
+                      type="button"
+                      onClick={() => togglePathwayAudience(pathway.id, !pathway.assignToAll)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition ${
+                        pathway.assignToAll
+                          ? 'bg-[#E6EBE3] text-[#3F5239] ring-[#7C8D74]/25'
+                          : 'bg-[#14243A]/10 text-[#14243A] ring-[#14243A]/15'
+                      }`}
+                    >
+                      {pathway.assignToAll
+                        ? 'All active members (click to restrict)'
+                        : `Selected members (${pathway.assignedMemberIds.length})`}
+                    </button>
                   </div>
                   <h2 className="mt-2 font-display text-lg font-bold text-[#14243A]">{pathway.title}</h2>
                   <p className="mt-1 max-w-2xl text-xs text-[#525F70]">{pathway.description}</p>
+                  {!pathway.assignToAll && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {members.map((m) => {
+                        const assigned = pathway.assignedMemberIds.includes(m.id);
+                        return (
+                          <label
+                            key={m.id}
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                              assigned
+                                ? 'border-[#14243A] bg-[#14243A] text-white'
+                                : 'border-[#14243A]/15 bg-[#FAF8F4] text-[#4C596A]'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={assigned}
+                              onChange={() => togglePathwayMember(pathway.id, m.id)}
+                              className="sr-only"
+                            />
+                            {m.fullName}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="button"

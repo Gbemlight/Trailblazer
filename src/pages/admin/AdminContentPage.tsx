@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Headphones, PlaySquare, Plus, Trash2, Edit3 } from 'lucide-react';
+import { BookOpen, Headphones, PlaySquare, Plus, Trash2, Edit3, FileText } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import {
   Badge,
@@ -9,7 +9,7 @@ import {
   primaryBtnClass,
   secondaryBtnClass,
 } from '../../components/ui';
-import type { Book, CompletionRequirement, Teaching, TeachingType } from '../../types';
+import type { Book, CompletionRequirement, ResourceItem, Teaching, TeachingType } from '../../types';
 
 export const AdminContentPage: React.FC = () => {
   const {
@@ -20,9 +20,44 @@ export const AdminContentPage: React.FC = () => {
     deleteBookChapter,
     saveTeaching,
     setTeachingStatus,
+    saveResource,
+    setResourceStatus,
   } = useStore();
 
-  const [tab, setTab] = useState<'books' | 'spotify' | 'youtube'>('books');
+  const [tab, setTab] = useState<'books' | 'spotify' | 'youtube' | 'resources'>('books');
+
+  // Resource Modal State
+  const [resModal, setResModal] = useState(false);
+  const [editingResId, setEditingResId] = useState<string | undefined>();
+  const [resTitle, setResTitle] = useState('');
+  const [resDesc, setResDesc] = useState('');
+  const [resCat, setResCat] = useState(state.categories[0]?.id ?? '');
+  const [resFileType, setResFileType] = useState('PDF');
+  const [resDownload, setResDownload] = useState(true);
+
+  const openResModal = (item?: ResourceItem) => {
+    setEditingResId(item?.id);
+    setResTitle(item?.title ?? '');
+    setResDesc(item?.description ?? '');
+    setResCat(item?.categoryId ?? state.categories[0]?.id ?? '');
+    setResFileType(item?.fileType ?? 'PDF');
+    setResDownload(item?.allowDownload ?? true);
+    setResModal(true);
+  };
+
+  const handleSaveResource = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveResource({
+      id: editingResId,
+      title: resTitle,
+      description: resDesc,
+      categoryId: resCat,
+      fileType: resFileType,
+      allowDownload: resDownload,
+      status: 'published',
+    });
+    setResModal(false);
+  };
 
   // Book Modal State
   const [bookModal, setBookModal] = useState(false);
@@ -150,6 +185,10 @@ export const AdminContentPage: React.FC = () => {
           <button type="button" onClick={() => openBookModal()} className={primaryBtnClass}>
             <Plus className="h-4 w-4" /> Add Book
           </button>
+        ) : tab === 'resources' ? (
+          <button type="button" onClick={() => openResModal()} className={primaryBtnClass}>
+            <Plus className="h-4 w-4" /> Add Resource
+          </button>
         ) : (
           <button type="button" onClick={() => openTeachingModal(tab)} className={primaryBtnClass}>
             <Plus className="h-4 w-4" /> Add {tab === 'spotify' ? 'Spotify Episode' : 'YouTube Video'}
@@ -163,6 +202,7 @@ export const AdminContentPage: React.FC = () => {
           { id: 'books' as const, label: `Books (${state.books.length})`, icon: BookOpen },
           { id: 'spotify' as const, label: `Spotify (${state.teachings.filter((t) => t.type === 'spotify').length})`, icon: Headphones },
           { id: 'youtube' as const, label: `YouTube (${state.teachings.filter((t) => t.type === 'youtube').length})`, icon: PlaySquare },
+          { id: 'resources' as const, label: `Resources (${state.resources.length})`, icon: FileText },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -283,6 +323,81 @@ export const AdminContentPage: React.FC = () => {
             ))}
         </div>
       )}
+
+      {/* RESOURCES TAB */}
+      {tab === 'resources' && (
+        <div className="space-y-4">
+          {state.resources.map((res) => (
+            <div key={res.id} className="rounded-2xl border border-[#14243A]/10 bg-white p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={res.status === 'published' ? 'sage' : 'neutral'}>{res.status}</Badge>
+                    <Badge tone="neutral">{res.fileType}</Badge>
+                    <Badge tone={res.allowDownload ? 'gold' : 'neutral'}>
+                      {res.allowDownload ? 'Download enabled' : 'View only'}
+                    </Badge>
+                  </div>
+                  <h3 className="mt-2 font-display text-lg font-bold text-[#14243A]">{res.title}</h3>
+                  <p className="mt-1 text-xs text-[#525F70]">{res.description}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => openResModal(res)} className={`${secondaryBtnClass} px-3 py-1.5 text-xs`}>
+                    <Edit3 className="h-3.5 w-3.5" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResourceStatus(res.id, res.status === 'published' ? 'archived' : 'published')}
+                    className={`${secondaryBtnClass} px-3 py-1.5 text-xs`}
+                  >
+                    {res.status === 'published' ? 'Archive' : 'Publish'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Resource Modal */}
+      <Modal
+        open={resModal}
+        onClose={() => setResModal(false)}
+        title={editingResId ? 'Edit Resource' : 'Add Downloadable Resource'}
+      >
+        <form onSubmit={handleSaveResource} className="space-y-4">
+          <div>
+            <label className={labelClass}>Resource Title</label>
+            <input required value={resTitle} onChange={(e) => setResTitle(e.target.value)} className={inputClass} />
+          </div>
+          <div>
+            <label className={labelClass}>Description</label>
+            <textarea required rows={3} value={resDesc} onChange={(e) => setResDesc(e.target.value)} className={inputClass} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelClass}>Category</label>
+              <select value={resCat} onChange={(e) => setResCat(e.target.value)} className={inputClass}>
+                {state.categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={labelClass}>File Format Label</label>
+              <input value={resFileType} onChange={(e) => setResFileType(e.target.value)} placeholder="e.g., PDF Worksheet" className={inputClass} />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-medium text-[#14243A]">
+            <input type="checkbox" checked={resDownload} onChange={(e) => setResDownload(e.target.checked)} />
+            Allow authenticated member download
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setResModal(false)} className={secondaryBtnClass}>Cancel</button>
+            <button type="submit" className={primaryBtnClass}>Save Resource</button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Book Modal */}
       <Modal

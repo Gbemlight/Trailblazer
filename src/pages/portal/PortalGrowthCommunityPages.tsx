@@ -285,6 +285,27 @@ export const MemberSettingsPage: React.FC = () => {
   const [notifApp, setNotifApp] = useState(currentUser?.notificationInApp ?? true);
   const [saved, setSaved] = useState(false);
   const [closureReason, setClosureReason] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwMessage, setPwMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handlePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 8) {
+      setPwMessage({ type: 'err', text: 'New password must be at least 8 characters long.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwMessage({ type: 'err', text: 'New password and confirmation do not match.' });
+      return;
+    }
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPwMessage({ type: 'ok', text: 'Password update request recorded.' });
+    setTimeout(() => setPwMessage(null), 4000);
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -337,6 +358,53 @@ export const MemberSettingsPage: React.FC = () => {
         <div className="flex items-center justify-between">
           {saved ? <span className="text-xs font-semibold text-[#3F5239]">Changes saved.</span> : <span />}
           <button type="submit" className={primaryBtnClass}>Save Preferences</button>
+        </div>
+      </form>
+
+      <form onSubmit={handlePasswordSubmit} className="space-y-4 rounded-2xl border border-[#14243A]/10 bg-white p-6">
+        <h3 className="font-display text-base font-bold text-[#14243A]">Change Password</h3>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className={labelClass}>Current Password</label>
+            <input
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>New Password</label>
+            <input
+              type="password"
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Min. 8 characters"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass}>Confirm New Password</label>
+            <input
+              type="password"
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className={inputClass}
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {pwMessage ? (
+            <span className={`text-xs font-semibold ${pwMessage.type === 'ok' ? 'text-[#3F5239]' : 'text-rose-700'}`}>
+              {pwMessage.text}
+            </span>
+          ) : (
+            <span />
+          )}
+          <button type="submit" className={secondaryBtnClass}>Update Password</button>
         </div>
       </form>
 

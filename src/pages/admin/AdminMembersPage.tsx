@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { Download, Search, CheckCircle2, XCircle } from 'lucide-react';
+import { Download, Search, CheckCircle2, XCircle, Eye } from 'lucide-react';
 import { useStore } from '../../lib/store';
-import { Badge, inputClass, secondaryBtnClass, primaryBtnClass } from '../../components/ui';
+import { Badge, Modal, inputClass, secondaryBtnClass, primaryBtnClass } from '../../components/ui';
 import { exportToCsv, formatShortDate } from '../../lib/mediaEmbeds';
-import type { AccountStatus } from '../../types';
+import type { AccountStatus, UserProfile } from '../../types';
 
 export const AdminMembersPage: React.FC = () => {
-  const { state, reviewApplication, updateUserStatus } = useStore();
+  const { state, isFounder, reviewApplication, updateUserStatus, updateUserRole } = useStore();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | AccountStatus>('all');
+  const [selectedMember, setSelectedMember] = useState<UserProfile | null>(null);
 
   const filteredUsers = state.users.filter((u) => {
     const matchStatus = statusFilter === 'all' || u.status === statusFilter;
@@ -126,7 +127,7 @@ export const AdminMembersPage: React.FC = () => {
                 <th className="pb-3 pr-4">Role</th>
                 <th className="pb-3 pr-4">Status</th>
                 <th className="pb-3 pr-4">Joined</th>
-                <th className="pb-3 text-right">Manage Status</th>
+                <th className="pb-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#14243A]/8">
@@ -140,9 +141,22 @@ export const AdminMembersPage: React.FC = () => {
                     )}
                   </td>
                   <td className="py-3.5 pr-4">
-                    <Badge tone={u.role === 'founder' ? 'gold' : u.role === 'content_admin' ? 'navy' : 'neutral'}>
-                      {u.role.replace('_', ' ')}
-                    </Badge>
+                    {isFounder && u.role !== 'founder' ? (
+                      <select
+                        value={u.role === 'content_admin' ? 'content_admin' : 'member'}
+                        onChange={(e) =>
+                          updateUserRole(u.id, e.target.value as 'member' | 'content_admin')
+                        }
+                        className="rounded-lg border border-[#14243A]/15 bg-[#FAF8F4] px-2 py-1 text-xs font-medium text-[#14243A]"
+                      >
+                        <option value="member">member</option>
+                        <option value="content_admin">content admin</option>
+                      </select>
+                    ) : (
+                      <Badge tone={u.role === 'founder' ? 'gold' : u.role === 'content_admin' ? 'navy' : 'neutral'}>
+                        {u.role.replace('_', ' ')}
+                      </Badge>
+                    )}
                   </td>
                   <td className="py-3.5 pr-4">
                     <Badge
@@ -155,19 +169,26 @@ export const AdminMembersPage: React.FC = () => {
                   </td>
                   <td className="py-3.5 pr-4 text-xs text-[#6C7888]">{formatShortDate(u.joinedAt)}</td>
                   <td className="py-3.5 text-right">
-                    {u.role === 'founder' ? (
-                      <span className="text-xs text-[#7B8797]">Protected</span>
-                    ) : (
-                      <select
-                        value={u.status}
-                        onChange={(e) => updateUserStatus(u.id, e.target.value as AccountStatus)}
-                        className="rounded-lg border border-[#14243A]/15 bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-medium text-[#14243A]"
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMember(u)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#14243A]/12 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#14243A] hover:bg-[#FAF8F4]"
                       >
-                        <option value="active">Active</option>
-                        <option value="paused">Paused</option>
-                        <option value="deactivated">Deactivated</option>
-                      </select>
-                    )}
+                        <Eye className="h-3.5 w-3.5" /> History
+                      </button>
+                      {u.role !== 'founder' && (
+                        <select
+                          value={u.status}
+                          onChange={(e) => updateUserStatus(u.id, e.target.value as AccountStatus)}
+                          className="rounded-lg border border-[#14243A]/15 bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-medium text-[#14243A]"
+                        >
+                          <option value="active">Active</option>
+                          <option value="paused">Paused</option>
+                          <option value="deactivated">Deactivated</option>
+                        </select>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -175,6 +196,68 @@ export const AdminMembersPage: React.FC = () => {
           </table>
         </div>
       </section>
+
+      <Modal
+        open={!!selectedMember}
+        onClose={() => setSelectedMember(null)}
+        title={selectedMember ? selectedMember.fullName : 'Member Profile'}
+        subtitle={selectedMember ? `${selectedMember.email} · Joined ${formatShortDate(selectedMember.joinedAt)}` : undefined}
+      >
+        {selectedMember && (() => {
+          const prg = state.progress.filter((p) => p.memberId === selectedMember.id && p.status === 'completed');
+          const subs = state.submissions.filter((s) => s.memberId === selectedMember.id);
+          const sharedRefs = state.reflections.filter(
+            (r) => r.memberId === selectedMember.id && r.visibility !== 'private'
+          );
+          return (
+            <div className="space-y-5">
+              {selectedMember.bio && (
+                <p className="rounded-xl bg-[#FAF8F4] p-4 text-xs leading-relaxed text-[#4C596A]">
+                  {selectedMember.bio}
+                </p>
+              )}
+              {selectedMember.closureRequested && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                  <strong>Account Closure Requested:</strong> {selectedMember.closureReason || 'No reason provided.'}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  { label: 'Chapters Read', value: prg.filter((p) => p.itemType === 'chapter').length },
+                  { label: 'Spotify Confirmed', value: prg.filter((p) => p.itemType === 'spotify').length },
+                  { label: 'YouTube Confirmed', value: prg.filter((p) => p.itemType === 'youtube').length },
+                  { label: 'Assignments', value: subs.length },
+                ].map((stat) => (
+                  <div key={stat.label} className="rounded-xl border border-[#14243A]/10 bg-white p-3 text-center">
+                    <p className="font-display text-xl font-bold text-[#14243A]">{stat.value}</p>
+                    <p className="mt-0.5 text-[10px] font-medium text-[#6C7888]">{stat.label}</p>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#6C7888]">
+                  Shared Reflections ({sharedRefs.length})
+                </h4>
+                <p className="mt-0.5 text-[11px] text-[#7B8797]">
+                  Private member reflections are strictly hidden and never shown here.
+                </p>
+                <div className="mt-2 space-y-2">
+                  {sharedRefs.length === 0 ? (
+                    <p className="text-xs text-[#6C7888]">No shared reflections yet.</p>
+                  ) : (
+                    sharedRefs.map((r) => (
+                      <div key={r.id} className="rounded-xl border border-[#14243A]/10 bg-[#FAF8F4] p-3 text-xs">
+                        <p className="font-semibold text-[#14243A]">{r.linkedTitle || 'General Reflection'}</p>
+                        <p className="mt-1 text-[#4C596A]">{r.content}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 };

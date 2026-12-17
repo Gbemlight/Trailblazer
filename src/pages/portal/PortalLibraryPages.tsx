@@ -74,12 +74,14 @@ export const LearningHubPage: React.FC = () => {
     return matchFormat && matchCat && matchQuery;
   });
 
+  const publishedResources = state.resources.filter((r) => r.status === 'published');
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-[#14243A] sm:text-3xl">Learning Hub</h1>
         <p className="mt-1 text-sm text-[#525F70]">
-          One central library combining all books, Spotify audio teachings, and YouTube video teachings.
+          One central library combining all books, Spotify audio teachings, YouTube video teachings, and study resources.
         </p>
       </div>
 
@@ -159,6 +161,36 @@ export const LearningHubPage: React.FC = () => {
             );
           })}
         </div>
+      )}
+
+      {publishedResources.length > 0 && (
+        <section className="rounded-2xl border border-[#14243A]/10 bg-white p-6">
+          <h2 className="font-display text-base font-bold text-[#14243A]">
+            Downloadable Resources &amp; Worksheets
+          </h2>
+          <div className="mt-4 divide-y divide-[#14243A]/8">
+            {publishedResources.map((res) => (
+              <div key={res.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-[#14243A]">{res.title}</p>
+                  <p className="text-xs text-[#6C7888]">{res.description}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge tone="neutral">{res.fileType}</Badge>
+                  {res.allowDownload && (
+                    <button
+                      type="button"
+                      onClick={() => alert('The resource file for this item has not been uploaded yet.')}
+                      className={`${secondaryBtnClass} px-3 py-1.5 text-xs`}
+                    >
+                      <Download className="h-3.5 w-3.5" /> Download
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

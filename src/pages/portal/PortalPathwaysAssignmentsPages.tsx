@@ -13,6 +13,7 @@ import {
   Trash2,
   Plus,
   Lock,
+  Edit3,
 } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import {
@@ -280,6 +281,7 @@ export const AssignmentsPage: React.FC = () => {
 export const ReflectionsPage: React.FC = () => {
   const { state, currentUser, saveReflection, deleteReflection } = useStore();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | undefined>();
   const [content, setContent] = useState('');
   const [linkedTitle, setLinkedTitle] = useState('General Learning Reflection');
   const [visibility, setVisibility] = useState<ReflectionVisibility>(
@@ -288,15 +290,33 @@ export const ReflectionsPage: React.FC = () => {
 
   const myReflections = state.reflections.filter((r) => r.memberId === currentUser?.id);
 
+  const openNewModal = () => {
+    setEditingId(undefined);
+    setLinkedTitle('General Learning Reflection');
+    setContent('');
+    setVisibility(state.settings.defaultReflectionVisibility);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (r: (typeof myReflections)[number]) => {
+    setEditingId(r.id);
+    setLinkedTitle(r.linkedTitle ?? 'General Learning Reflection');
+    setContent(r.content);
+    setVisibility(r.visibility);
+    setModalOpen(true);
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim()) return;
     saveReflection({
+      id: editingId,
       linkedType: 'general',
       linkedTitle: linkedTitle.trim() || 'General Learning Reflection',
       content: content.trim(),
       visibility,
     });
+    setEditingId(undefined);
     setContent('');
     setModalOpen(false);
   };
@@ -310,7 +330,7 @@ export const ReflectionsPage: React.FC = () => {
             Your private space to process books, audio teachings, video teachings, and life lessons.
           </p>
         </div>
-        <button type="button" onClick={() => setModalOpen(true)} className={primaryBtnClass}>
+        <button type="button" onClick={openNewModal} className={primaryBtnClass}>
           <Plus className="h-4 w-4" /> New Reflection
         </button>
       </div>
@@ -327,7 +347,7 @@ export const ReflectionsPage: React.FC = () => {
           icon={<Feather className="h-5 w-5" />}
           title="Your reflection journal is ready"
           description="Write a personal note tied to your current season or open any book/teaching to reflect directly."
-          action={<button type="button" onClick={() => setModalOpen(true)} className={primaryBtnClass}>Write First Reflection</button>}
+          action={<button type="button" onClick={openNewModal} className={primaryBtnClass}>Write First Reflection</button>}
         />
       ) : (
         <div className="space-y-4">
@@ -340,14 +360,24 @@ export const ReflectionsPage: React.FC = () => {
                     {r.linkedTitle || 'General Reflection'} · {formatShortDate(r.createdAt)}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => deleteReflection(r.id)}
-                  className="rounded-lg p-1.5 text-[#7B8797] transition hover:bg-rose-50 hover:text-rose-700"
-                  aria-label="Delete reflection"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(r)}
+                    className="rounded-lg p-1.5 text-[#7B8797] transition hover:bg-[#FAF8F4] hover:text-[#14243A]"
+                    aria-label="Edit reflection"
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteReflection(r.id)}
+                    className="rounded-lg p-1.5 text-[#7B8797] transition hover:bg-rose-50 hover:text-rose-700"
+                    aria-label="Delete reflection"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
               {r.prompt && (
                 <p className="mt-3 text-xs italic text-[#7B8797]">Prompt: {r.prompt}</p>
@@ -369,18 +399,20 @@ export const ReflectionsPage: React.FC = () => {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="New Journal Reflection"
+        title={editingId ? 'Edit Journal Reflection' : 'New Journal Reflection'}
         subtitle="Choose who can see this reflection before saving."
       >
         <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className={labelClass}>Topic or Linked Material</label>
-            <input
-              value={linkedTitle}
-              onChange={(e) => setLinkedTitle(e.target.value)}
-              className={inputClass}
-            />
-          </div>
+          {!editingId && (
+            <div>
+              <label className={labelClass}>Topic or Linked Material</label>
+              <input
+                value={linkedTitle}
+                onChange={(e) => setLinkedTitle(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+          )}
           <div>
             <label className={labelClass}>Reflection</label>
             <textarea
@@ -406,7 +438,9 @@ export const ReflectionsPage: React.FC = () => {
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className={secondaryBtnClass}>Cancel</button>
-            <button type="submit" className={primaryBtnClass}>Save Entry</button>
+            <button type="submit" className={primaryBtnClass}>
+              {editingId ? 'Update Reflection' : 'Save Entry'}
+            </button>
           </div>
         </form>
       </Modal>
